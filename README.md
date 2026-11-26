@@ -60,7 +60,7 @@ Raise file descriptors: a busy page holds dozens of sockets.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `PORT` | `8080` | Listen port |
+| `PORT` | `8080` | Listen port. `SERVER_PORT` is read when `PORT` is unset (Botkeep, some PaaS) |
 | `PROXY_PASSWORD` | unset | Enables a login gate. Unset = open to anyone |
 | `PROXY_SECRET` | random | Signs the session cookie. Fix it so logins survive restarts |
 | `WISP_DNS` | system | Comma-separated resolvers, e.g. `1.1.1.1,8.8.8.8` |
@@ -76,6 +76,21 @@ Raise file descriptors: a busy page holds dozens of sockets.
   `Alt+←/→` history, `Esc` close menu
 - Optional password gate with HMAC-signed cookie, constant-time compare
 - Mobile layout with the same features
+
+## Hosting panels (Botkeep, Pterodactyl-style)
+
+Botkeep deploys through its panel, not a public REST API. Two ways in:
+
+**GitHub** — connect `hertges/prism-proxy`, revision `main`, runtime Node.js,
+start command `npm start`, port `SERVER_PORT`. The repo has no secrets and
+`package-lock.json` is committed, so the build is reproducible.
+
+**ZIP** — upload `prism-botkeep.zip` (29 files, no `node_modules`, no `.git`).
+Start command `npm start`. The app already reads `SERVER_PORT` when `PORT` is
+unset, which is what the panel injects.
+
+Set `PROXY_PASSWORD` in Environment, not in the repo. Then add a Domain in the
+panel so you get HTTPS — the service worker will not register on plain HTTP.
 
 ## Cloudflare
 
