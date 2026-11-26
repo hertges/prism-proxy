@@ -10,7 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgDir = (name) =>
 	path.dirname(path.dirname(fileURLToPath(import.meta.resolve(name))));
 
-const PORT = Number(process.env.PORT) || 8080;
+// SERVER_PORT: Botkeep and some PaaS inject this instead of PORT
+const PORT = Number(process.env.PORT || process.env.SERVER_PORT) || 8080;
 const PASSWORD = process.env.PROXY_PASSWORD || "";
 const SECRET = process.env.PROXY_SECRET || crypto.randomBytes(32).toString("hex");
 const NODE_ENV = process.env.NODE_ENV || "production";
