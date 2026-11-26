@@ -1,0 +1,25 @@
+{
+  "name": "prism-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scramjet-powered web proxy with a clean UI. Bypass censorship, keep HTTPS end-to-end.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "NODE_ENV=development node server.js",
+    "cf:build": "node cf/build.mjs",
+    "cf:dev": "node cf/build.mjs && npx serve dist -l 8080",
+    "cf:deploy": "node cf/build.mjs && npx wrangler pages deploy dist --project-name prism"
+  },
+  "dependencies": {
+    "@mercuryworkshop/libcurl-transport": "2.0.6",
+    "@mercuryworkshop/scramjet": "2.1.0",
+    "@mercuryworkshop/scramjet-controller": "0.1.0",
+    "@mercuryworkshop/scramjet-utils": "0.0.3",
+    "@mercuryworkshop/wisp-js": "0.4.1",
+    "express": "5.3.0"
+  }
+}

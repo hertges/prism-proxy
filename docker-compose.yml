@@ -1,0 +1,17 @@
+services:
+  prism:
+    build: .
+    container_name: prism
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # leave PROXY_PASSWORD empty for a public instance
+      PROXY_PASSWORD: ""
+      # set to a fixed random string so sessions survive restarts
+      PROXY_SECRET: ""
+      NODE_ENV: production
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535

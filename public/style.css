@@ -1,0 +1,723 @@
+:root {
+	--bg: #0a0c11;
+	--bg-2: #0f1218;
+	--panel: #141822;
+	--panel-2: #1a1f2b;
+	--line: #232a38;
+	--text: #e9edf6;
+	--muted: #98a2b8;
+	--accent: #6d8dff;
+	--accent-2: #b57bff;
+	--danger: #ff6b6b;
+	--ok: #3ddc97;
+	--r: 12px;
+	--shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+	color-scheme: dark;
+}
+
+:root.light {
+	--bg: #f4f6fb;
+	--bg-2: #ffffff;
+	--panel: #ffffff;
+	--panel-2: #eef1f8;
+	--line: #dde3ee;
+	--text: #131722;
+	--muted: #616b80;
+	/* darker accents: the dark-theme stops (#6d8dff/#b57bff) drop to ~2.7:1
+	   on a near-white page, failing even the 3:1 large-text floor */
+	--accent: #3b56c4;
+	--accent-2: #7c3aed;
+	--shadow: 0 10px 30px rgba(20, 30, 60, 0.12);
+	color-scheme: light;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	scrollbar-color: var(--line) transparent;
+}
+
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	overflow: hidden;
+	-webkit-font-smoothing: antialiased;
+}
+
+svg {
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	cursor: pointer;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border-radius: 9px;
+	transition: background 0.15s, color 0.15s;
+}
+
+button:hover {
+	background: var(--panel-2);
+}
+
+button:active {
+	transform: translateY(1px);
+}
+
+#app {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	height: 100dvh;
+}
+
+/* ---- top: brand + tab strip ---- */
+#top {
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+	padding: 6px 8px 0 8px;
+	background: var(--bg);
+	flex: 0 0 auto;
+}
+
+/* tabs and the new-tab button share one row so + sits beside the last tab */
+#tabs,
+#new-tab {
+	align-self: flex-end;
+}
+
+#brand {
+	width: 32px;
+	height: 32px;
+	margin-bottom: 4px;
+	border-radius: 9px;
+}
+
+#brand svg {
+	width: 22px;
+	height: 22px;
+	stroke: none;
+}
+
+#tabs {
+	display: flex;
+	gap: 2px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	flex: 1 1 auto;
+	min-width: 0;
+	align-items: flex-end;
+}
+
+#tabs::-webkit-scrollbar {
+	display: none;
+}
+
+.tab {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 220px;
+	min-width: 120px;
+	padding: 8px 10px;
+	border-radius: 9px 9px 0 0;
+	color: var(--muted);
+	font-size: 12.5px;
+	flex: 0 1 auto;
+	transition: background 0.15s, color 0.15s;
+}
+
+.tab:hover {
+	background: var(--panel-2);
+	color: var(--text);
+}
+
+.tab.active {
+	background: var(--panel);
+	color: var(--text);
+}
+
+.tab .fav {
+	width: 14px;
+	height: 14px;
+	flex: 0 0 14px;
+	border-radius: 4px;
+	background: var(--panel-2);
+	overflow: hidden;
+	display: grid;
+	place-items: center;
+	font-size: 9px;
+	color: var(--muted);
+}
+
+.tab .fav img {
+	width: 14px;
+	height: 14px;
+}
+
+.tab .label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 auto;
+}
+
+.tab .close {
+	width: 18px;
+	height: 18px;
+	flex: 0 0 18px;
+	border-radius: 5px;
+	opacity: 0;
+}
+
+.tab:hover .close,
+.tab.active .close {
+	opacity: 1;
+}
+
+.tab .close svg {
+	width: 12px;
+	height: 12px;
+}
+
+#new-tab {
+	width: 28px;
+	height: 28px;
+	margin-bottom: 5px;
+	flex: 0 0 28px;
+	color: var(--muted);
+}
+
+/* tabs size to their content so + stays beside the last tab, and the trailing
+   spacer absorbs the leftover width instead of stranding it at the far right */
+#tabs {
+	flex: 0 1 auto;
+}
+
+#top::after {
+	content: "";
+	flex: 1 1 auto;
+}
+
+/* ---- toolbar ---- */
+#bar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 10px;
+	background: var(--panel);
+	border-bottom: 1px solid var(--line);
+	flex: 0 0 auto;
+}
+
+#bar > button {
+	width: 32px;
+	height: 32px;
+	color: var(--muted);
+	flex: 0 0 32px;
+}
+
+#bar > button:hover {
+	color: var(--text);
+}
+
+#omni {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 auto;
+	min-width: 0;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 0 12px;
+	height: 34px;
+	transition: border-color 0.15s;
+}
+
+#omni:focus-within {
+	border-color: var(--accent);
+}
+
+#omni-lock {
+	display: none;
+	place-items: center;
+	color: var(--ok);
+	flex: 0 0 auto;
+}
+
+/* only shown once a page is actually loaded — a padlock over an empty field
+   implies a secure origin that does not exist yet */
+#omni-lock.on {
+	display: grid;
+}
+
+#omni-lock svg {
+	width: 13px;
+	height: 13px;
+}
+
+#omni-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	background: none;
+	border: 0;
+	outline: none;
+	color: var(--text);
+	font-size: 13.5px;
+}
+
+#omni-go {
+	width: 24px;
+	height: 24px;
+	flex: 0 0 24px;
+	color: var(--muted);
+}
+
+/* ---- stage ---- */
+#stage {
+	flex: 1 1 auto;
+	position: relative;
+	min-height: 0;
+	background: var(--bg);
+}
+
+#frames,
+#frames iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* The container must stay transparent: an opaque #frames paints a white sheet
+   over the home screen even when it holds no iframe. */
+#frames {
+	background: transparent;
+	pointer-events: none;
+}
+
+#frames iframe {
+	background: #fff;
+	pointer-events: auto;
+}
+
+#frames iframe {
+	display: none;
+}
+
+#frames iframe.active {
+	display: block;
+}
+
+/* ---- home ---- */
+#home {
+	position: absolute;
+	inset: 0;
+	overflow-y: auto;
+	padding: clamp(20px, 4vh, 44px) 20px 32px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	/* `safe` keeps the top from being clipped when content exceeds the stage */
+	justify-content: safe center;
+	gap: 26px;
+}
+
+#home.hidden {
+	display: none;
+}
+
+.hero {
+	width: min(660px, 100%);
+	text-align: center;
+}
+
+.hero h1 {
+	margin: 0 0 10px;
+	font-size: clamp(26px, 4.6vw, 40px);
+	letter-spacing: -0.03em;
+	line-height: 1.15;
+	background: linear-gradient(120deg, var(--accent), var(--accent-2) 70%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+.hero p {
+	margin: 0 0 26px;
+	color: var(--muted);
+	font-size: 14px;
+	text-wrap: balance;
+}
+
+#home-form {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+#home-input {
+	width: 100%;
+	height: 52px;
+	padding: 0 20px;
+	border-radius: 14px;
+	border: 1px solid var(--line);
+	background: var(--panel);
+	color: var(--text);
+	font-size: 15px;
+	outline: none;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#home-input::placeholder {
+	color: var(--muted);
+}
+
+#home-input:focus {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+#home-form .row {
+	display: flex;
+	gap: 8px;
+	align-items: stretch;
+}
+
+#engine {
+	flex: 0 0 auto;
+	height: 44px;
+	padding: 0 14px;
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	background: var(--panel);
+	color: var(--muted);
+	font: inherit;
+	font-size: 13px;
+	outline: none;
+	cursor: pointer;
+}
+
+#engine:focus-visible {
+	border-color: var(--accent);
+}
+
+/* Darker stops than --accent/--accent-2 so the white label clears 4.5:1. */
+#home-form .row button {
+	flex: 1 1 auto;
+	height: 44px;
+	border-radius: 12px;
+	background: linear-gradient(120deg, #4a63d8, #8b4fd8);
+	color: #fff;
+	font-weight: 600;
+	font-size: 15px;
+}
+
+#home-form .row button:hover {
+	filter: brightness(1.12);
+}
+
+.grid {
+	width: min(660px, 100%);
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 92px;
+	padding: 14px 6px 12px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	font-size: 11.5px;
+	color: var(--muted);
+	transition: transform 0.14s, border-color 0.14s, color 0.14s;
+	position: relative;
+}
+
+.tile:hover {
+	transform: translateY(-2px);
+	border-color: var(--accent);
+	color: var(--text);
+}
+
+.tile .ico {
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	display: grid;
+	place-items: center;
+	background: var(--panel-2);
+	overflow: hidden;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--text);
+}
+
+.tile .ico img {
+	width: 20px;
+	height: 20px;
+}
+
+.tile .name {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tile .x {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	width: 18px;
+	height: 18px;
+	border-radius: 5px;
+	opacity: 0;
+	color: var(--muted);
+}
+
+.tile:hover .x {
+	opacity: 1;
+}
+
+.tile .x svg {
+	width: 11px;
+	height: 11px;
+}
+
+.tile.add .ico {
+	border: 1px dashed var(--line);
+	background: none;
+	font-size: 20px;
+	color: var(--text);
+	opacity: 0.7;
+}
+
+.tile.add:hover .ico {
+	opacity: 1;
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+#recents {
+	width: min(660px, 100%);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+#recents .h {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	color: var(--muted);
+	font-size: 11.5px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	padding: 0 4px 4px;
+}
+
+#recents .h button {
+	font-size: 11px;
+	color: var(--muted);
+	text-transform: none;
+	letter-spacing: 0;
+	padding: 2px 6px;
+}
+
+.recent {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: 10px;
+	background: var(--panel);
+	border: 1px solid transparent;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: left;
+}
+
+.recent:hover {
+	border-color: var(--line);
+	color: var(--text);
+}
+
+.recent .u {
+	flex: 0 0 auto;
+	max-width: 42%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text);
+}
+
+.recent .t {
+	flex: 1 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12.5px;
+}
+
+/* ---- panels ---- */
+.panel {
+	position: fixed;
+	z-index: 40;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: var(--shadow);
+	padding: 8px;
+	min-width: 230px;
+}
+
+#menu {
+	top: 86px;
+	right: 12px;
+}
+
+.panel[hidden] {
+	display: none;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 9px 10px;
+	border-radius: 9px;
+	font-size: 13px;
+	color: var(--text);
+	text-align: left;
+}
+
+.item:hover {
+	background: var(--panel-2);
+}
+
+.item svg {
+	width: 15px;
+	height: 15px;
+	color: var(--muted);
+	flex: 0 0 15px;
+}
+
+.item .k {
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.sep {
+	height: 1px;
+	background: var(--line);
+	margin: 6px 4px;
+}
+
+/* ---- toast ---- */
+#toast {
+	position: fixed;
+	left: 50%;
+	bottom: 26px;
+	transform: translate(-50%, 12px);
+	background: var(--panel-2);
+	border: 1px solid var(--line);
+	color: var(--text);
+	padding: 9px 16px;
+	border-radius: 999px;
+	font-size: 12.5px;
+	box-shadow: var(--shadow);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s, transform 0.2s;
+	z-index: 50;
+}
+
+#toast.show {
+	opacity: 1;
+	transform: translate(-50%, 0);
+}
+
+/* ---- short viewports ---- */
+/* The 1280x720 window leaves only ~577px of stage, and the 3x3 grid overflowed
+   it by ~49px. Tighten the vertical rhythm so nine tiles fit without scrolling. */
+@media (max-height: 700px) {
+	#home {
+		padding: 14px 20px 16px;
+		gap: 14px;
+	}
+	.hero h1 {
+		font-size: clamp(22px, 3vw, 30px);
+		margin-bottom: 8px;
+	}
+	.hero p {
+		margin-bottom: 14px;
+	}
+	#home-input {
+		height: 44px;
+	}
+	#home-form .row button,
+	#engine {
+		height: 40px;
+	}
+	.grid {
+		gap: 10px;
+	}
+	.tile {
+		min-height: 62px;
+		padding: 8px 6px 6px;
+		gap: 5px;
+	}
+	.tile .ico {
+		width: 26px;
+		height: 26px;
+	}
+}
+
+/* ---- mobile ---- */
+@media (max-width: 640px) {
+	#bar > button[data-act="bookmark"],
+	#omni-lock {
+		display: none;
+	}
+	.tab {
+		min-width: 90px;
+		max-width: 140px;
+	}
+	#home {
+		padding-top: 24px;
+		gap: 24px;
+	}
+	#shortcuts {
+		grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+	}
+}

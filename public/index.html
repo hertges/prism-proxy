@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+		<meta name="color-scheme" content="dark light" />
+		<title>Prism</title>
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="/style.css" />
+	</head>
+	<body>
+		<div id="app">
+			<header id="top">
+				<button id="brand" title="Home">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M12 2 22 19H2L12 2Z" fill="url(#g)" />
+						<defs>
+							<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+								<stop offset="0" stop-color="#7aa2ff" />
+								<stop offset="1" stop-color="#b57bff" />
+							</linearGradient>
+						</defs>
+					</svg>
+				</button>
+
+				<div id="tabs" role="tablist"></div>
+
+				<button id="new-tab" title="New tab (Ctrl+T)">
+					<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+				</button>
+			</header>
+
+			<div id="bar">
+				<button data-act="back" title="Back (Alt+Left)">
+					<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" /></svg>
+				</button>
+				<button data-act="fwd" title="Forward (Alt+Right)">
+					<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+				</button>
+				<button data-act="reload" title="Reload (Ctrl+R)">
+					<svg viewBox="0 0 24 24">
+						<path d="M20 11a8 8 0 1 0-2.3 5.7" />
+						<path d="M20 5v6h-6" />
+					</svg>
+				</button>
+
+				<form id="omni" autocomplete="off">
+					<span id="omni-lock" title="Traffic is encrypted end to end">
+						<svg viewBox="0 0 24 24">
+							<rect x="4" y="10" width="16" height="10" rx="2" />
+							<path d="M8 10V7a4 4 0 0 1 8 0v3" />
+						</svg>
+					</span>
+					<input id="omni-input" type="text" spellcheck="false" placeholder="Search or enter address" />
+					<button type="submit" id="omni-go" title="Go">
+						<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+					</button>
+				</form>
+
+				<button data-act="bookmark" title="Bookmark this page">
+					<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3Z" /></svg>
+				</button>
+				<button data-act="menu" title="Menu">
+					<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+				</button>
+			</div>
+
+			<main id="stage">
+				<section id="home">
+					<div class="hero">
+						<h1>Browse without borders</h1>
+						<p>Any website, through this server. TLS is terminated in your browser, so HTTPS stays end to end.</p>
+						<form id="home-form" autocomplete="off">
+							<input id="home-input" type="text" spellcheck="false" placeholder="Search the web or paste a link" autofocus />
+							<div class="row">
+								<select id="engine" aria-label="Search engine">
+									<option value="google">Google</option>
+									<option value="ddg">DuckDuckGo</option>
+									<option value="bing">Bing</option>
+									<option value="brave">Brave</option>
+									<option value="startpage">Startpage</option>
+								</select>
+								<button type="submit">Go</button>
+							</div>
+						</form>
+					</div>
+
+					<div id="shortcuts" class="grid"></div>
+					<div id="recents"></div>
+				</section>
+
+				<div id="frames"></div>
+			</main>
+
+			<div id="toast" role="status"></div>
+			<div id="menu" class="panel" hidden></div>
+			<div id="drawer" class="panel" hidden></div>
+		</div>
+
+		<script src="/scram/scramjet.js"></script>
+		<script src="/scram/controller.api.js"></script>
+		<script src="/scram/libcurl.js"></script>
+		<script src="/scram/scramjet-utils.js"></script>
+		<script src="/app.js"></script>
+	</body>
+</html>
