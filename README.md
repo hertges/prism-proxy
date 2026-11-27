@@ -94,33 +94,38 @@ panel so you get HTTPS — the service worker will not register on plain HTTP.
 
 ## Cloudflare
 
-Two paths, and only one of them is actually good.
+Cloudflare cannot host the tunnel — Workers cap outbound TCP at 6 connections per
+request and a real page opens 20-60. So Pages hosts the UI, and the tunnel stays on
+any Node host. **Full step-by-step: [`docs/cloudflare.md`](docs/cloudflare.md).**
 
-**Pages + a Node backend (recommended).** Pages hosts the shell for free with
-unlimited bandwidth; your VPS runs only the tunnel.
+Short version — the two pieces must share a registrable domain or the login cookie
+won't reach the WebSocket:
+
+```
+prism.example.com   → Cloudflare Pages (dist/)
+tunnel.example.com  → your Node host (this repo, `npm start`)
+```
 
 ```bash
-# 1. point the shell at your backend
-echo '{"wisp":"wss://backend.example.com/wisp/"}' > public/config.json
+# 1. tunnel host: run it with HTTPS in front (Caddy: reverse_proxy localhost:8080)
+#    and a fixed secret, or every restart logs everyone out
+docker run -d -p 8080:8080 -e PROXY_PASSWORD=... -e PROXY_SECRET=$(openssl rand -hex 32) prism
 
-# 2. build the static bundle
+# 2. point the shell at it, then build
+echo '{"wisp":"wss://tunnel.example.com/wisp/"}' > public/config.json
 npm run cf:build          # writes dist/
 
-# 3. deploy dist/ to Pages (dashboard drag-and-drop, or:)
+# 3. deploy
 npx wrangler pages deploy dist --project-name prism
 ```
 
-On the backend, allow the Pages origin: put it behind Caddy on
-`backend.example.com` — WebSocket upgrades are forwarded by the config above.
-`dist/_headers` already sets COOP/COEP and the wasm MIME type; `dist/_redirects`
-sends unknown paths to the shell.
+`dist/_headers` already sets COOP/COEP (required for `SharedArrayBuffer`), the wasm
+MIME type, and `no-cache` on `sw.js`. `dist/_redirects` sends unknown paths to the
+shell.
 
-**Workers only (not recommended).** A wisp server inside a Worker needs one outbound
-TCP socket per proxied stream, and Workers cap simultaneous outbound connections at
-**6 per request**. A modern page opens 20-60. It works for tiny pages and falls over
-on anything real, so this repo does not ship it. If you want to try anyway, the
-protocol is in `node_modules/@mercuryworkshop/wisp-js/src/` and Workers support
-`connect()` from `cloudflare:sockets`.
+To test the split locally without Cloudflare, `node test/static.mjs` serves `dist/`
+exactly as Pages does; point `public/config.json` at a second instance's `/wisp/`
+and run `node test/e2e.mjs http://127.0.0.1:8124`. That path is verified: 13/13.
 
 ## Layout
 
@@ -132,7 +137,9 @@ public/app.js        tabs, omnibox, shortcuts, history, bookmarks
 public/sw.js         service worker: hands fetches to the Scramjet controller
 public/config.json   {"wisp": ""} — remote backend URL for static hosting
 cf/build.mjs         assembles dist/ for Pages/Netlify
+docs/cloudflare.md   full Cloudflare Pages + tunnel walkthrough
 test/e2e.mjs         headless-Chrome end-to-end check
+test/static.mjs      serves dist/ the way Pages does (local two-tier test)
 ```
 
 Engine bundles are served from `node_modules` at `/scram/*`, so `npm update` is the
