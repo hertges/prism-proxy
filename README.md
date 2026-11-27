@@ -138,6 +138,7 @@ public/sw.js         service worker: hands fetches to the Scramjet controller
 public/config.json   {"wisp": ""} — remote backend URL for static hosting
 cf/build.mjs         assembles dist/ for Pages/Netlify
 docs/cloudflare.md   full Cloudflare Pages + tunnel walkthrough
+docs/domains.md      custom domain in front of a blocked host (censored networks)
 test/e2e.mjs         headless-Chrome end-to-end check
 test/static.mjs      serves dist/ the way Pages does (local two-tier test)
 ```
