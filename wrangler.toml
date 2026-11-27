@@ -1,0 +1,9 @@
+name = "prism"
+main = "cf/worker.mjs"
+compatibility_date = "2026-01-01"
+
+# Point this at your Prism instance (Botkeep, Fly, Render, a VPS — anywhere with HTTPS).
+# Deploy:  npx wrangler deploy
+# Local:   npx wrangler dev --var ORIGIN:http://127.0.0.1:8080
+[vars]
+ORIGIN = "https://your-botkeep-host.example"

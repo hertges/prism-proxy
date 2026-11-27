@@ -94,38 +94,17 @@ panel so you get HTTPS — the service worker will not register on plain HTTP.
 
 ## Cloudflare
 
-Cloudflare cannot host the tunnel — Workers cap outbound TCP at 6 connections per
-request and a real page opens 20-60. So Pages hosts the UI, and the tunnel stays on
-any Node host. **Full step-by-step: [`docs/cloudflare.md`](docs/cloudflare.md).**
+Three ways in, in order of how well they work. Cloudflare cannot host the tunnel
+itself — Workers cap outbound TCP at 6 connections per request and a real page opens
+20-60 — so in every case the tunnel stays on a Node host.
 
-Short version — the two pieces must share a registrable domain or the login cookie
-won't reach the WebSocket:
-
-```
-prism.example.com   → Cloudflare Pages (dist/)
-tunnel.example.com  → your Node host (this repo, `npm start`)
-```
-
-```bash
-# 1. tunnel host: run it with HTTPS in front (Caddy: reverse_proxy localhost:8080)
-#    and a fixed secret, or every restart logs everyone out
-docker run -d -p 8080:8080 -e PROXY_PASSWORD=... -e PROXY_SECRET=$(openssl rand -hex 32) prism
-
-# 2. point the shell at it, then build
-echo '{"wisp":"wss://tunnel.example.com/wisp/"}' > public/config.json
-npm run cf:build          # writes dist/
-
-# 3. deploy
-npx wrangler pages deploy dist --project-name prism
-```
-
-`dist/_headers` already sets COOP/COEP (required for `SharedArrayBuffer`), the wasm
-MIME type, and `no-cache` on `sw.js`. `dist/_redirects` sends unknown paths to the
-shell.
-
-To test the split locally without Cloudflare, `node test/static.mjs` serves `dist/`
-exactly as Pages does; point `public/config.json` at a second instance's `/wisp/`
-and run `node test/e2e.mjs http://127.0.0.1:8124`. That path is verified: 13/13.
+- **Custom domain in front of your host** (`docs/domains.md`) — best. One hostname,
+  no split, password keeps working. Needs a domain you own.
+- **Worker forwarding to your host** (`docs/worker.md`) — works when you cannot buy a
+  domain. Hides the origin behind Cloudflare IPs; free tier capped at 100k req/day.
+- **Pages for the UI + separate tunnel** (`docs/cloudflare.md`) — cheapest bandwidth,
+  but the shell and tunnel must share a registrable domain or the login cookie is
+  dropped and `/wisp/` returns 401.
 
 ## Layout
 
@@ -139,8 +118,13 @@ public/config.json   {"wisp": ""} — remote backend URL for static hosting
 cf/build.mjs         assembles dist/ for Pages/Netlify
 docs/cloudflare.md   full Cloudflare Pages + tunnel walkthrough
 docs/domains.md      custom domain in front of a blocked host (censored networks)
+docs/worker.md       run behind a Cloudflare Worker when the host is blocked
+cf/worker.mjs        Worker that forwards everything (incl. /wisp/) to an origin
+wrangler.toml        Worker config — set ORIGIN
 test/e2e.mjs         headless-Chrome end-to-end check
 test/static.mjs      serves dist/ the way Pages does (local two-tier test)
+test/worker.mjs      checks the Worker against a local origin
+test/rendered.mjs    reports what a proxied page actually rendered + screenshot
 ```
 
 Engine bundles are served from `node_modules` at `/scram/*`, so `npm update` is the
