@@ -111,6 +111,17 @@ app.get("/sw.js", (req, res) => {
 
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
+// Ad/tracker blocklist, gzipped at rest. Served here rather than from public/ so it
+// can be regenerated without touching the app; `npm run adblock` refreshes it.
+app.get("/adblock.txt.gz", (req, res) => {
+	const file = path.join(__dirname, "public/adblock.txt.gz");
+	res.type("application/gzip");
+	noCache(res);
+	res.sendFile(file, (err) => {
+		if (err && !res.headersSent) res.status(404).end();
+	});
+});
+
 // scramjet runtime: rewriter bundle, wasm, service-worker glue, transport
 const scram = path.join(pkgDir("@mercuryworkshop/scramjet"), "dist");
 const ctrl = path.join(pkgDir("@mercuryworkshop/scramjet-controller"), "dist");

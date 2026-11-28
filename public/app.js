@@ -1,5 +1,76 @@
 "use strict";
 
+// Ad and tracker blocking. Runs before any network call, so a blocked request
+// costs nothing on the wire.
+const adblock = (() => {
+	// Requests of these destinations are dropped in data-saver mode.
+	const HEAVY = new Set(["image", "media", "font"]);
+	const state = { list: null, blocked: 0, adblock: true, dataSaver: false };
+
+	const blockedHost = (host) => {
+		if (!state.list || !host) return false;
+		let h = host.toLowerCase();
+		for (;;) {
+			if (state.list.has(h)) return true;
+			const dot = h.indexOf(".");
+			if (dot < 0) return false;
+			h = h.slice(dot + 1);
+		}
+	};
+
+	// Empty 204. No Content-Type, so a blank script is not executed as code.
+	const empty = () => {
+		const headers = new window.$scramjet.ScramjetHeaders();
+		headers.set("content-length", "0");
+		headers.set("cache-control", "no-store");
+		return { body: "", headers, status: 204, statusText: "No Content" };
+	};
+
+	return {
+		async load() {
+			if (state.list) return;
+			try {
+				const res = await fetch("/adblock.txt.gz");
+				if (!res.ok) throw new Error("HTTP " + res.status);
+				const text = await new Response(
+					res.body.pipeThrough(new DecompressionStream("gzip")),
+				).text();
+				state.list = new Set(text.split("\n").filter(Boolean));
+			} catch (e) {
+				// A missing list must not take the browser down.
+				console.warn("adblock list unavailable:", e.message);
+			}
+		},
+		install(frame) {
+			const tap = frame.hooks.fetch.intercept;
+			window.$scramjet.Tap.tap(tap, (ctx, props) => {
+				const dest = ctx.request?.rawDestination;
+				if (state.adblock && blockedHost(ctx.parsed?.url?.hostname)) {
+					state.blocked++;
+					props.response = empty();
+					return;
+				}
+				if (state.dataSaver && HEAVY.has(dest)) {
+					state.blocked++;
+					props.response = empty();
+				}
+			});
+		},
+		get adblock() {
+			return state.adblock;
+		},
+		get dataSaver() {
+			return state.dataSaver;
+		},
+		toggle(which) {
+			state[which] = !state[which];
+			return state[which];
+		},
+		stats: () => ({ blocked: state.blocked, size: state.list?.size || 0 }),
+	};
+})();
+adblock.load();
+
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => {
 	const n = document.createElement(tag);
@@ -48,6 +119,10 @@ let recents = store.get("recents", []);
 let bookmarks = store.get("bookmarks", []);
 let shortcuts = store.get("shortcuts", DEFAULTS.map(([name, host]) => ({ name, url: "https://" + host })));
 let engine = store.get("engine", "google");
+
+// Restore saved blocker toggles. Defaults are on/off, so only override when a value exists.
+if (store.get("adblock", true) === false) adblock.toggle("adblock");
+if (store.get("dataSaver", false) === true) adblock.toggle("dataSaver");
 
 /* ---------------- url helpers ---------------- */
 function resolve(input) {
@@ -207,6 +282,7 @@ function ensureFrame(tab) {
 		],
 	});
 	// frame.hooks.error is a plain Tap with no .on(); leave error logging to the console
+	adblock.install(frame);
 	tab.frame = frame;
 	return frame;
 }
@@ -360,6 +436,9 @@ const ICON = {
 	star: '<path d="M6 3h12v18l-6-4.5L6 21V3Z"/>',
 	logout: '<path d="M15 17l5-5-5-5M20 12H9M12 3H5v18h7"/>',
 	grid: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+	shield: '<path d="M12 3l8 3v6c0 4.5-3.2 7.9-8 9-4.8-1.1-8-4.5-8-9V6l8-3Z"/><path d="M9 12l2 2 4-4"/>',
+	bolt: '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8Z"/>',
+	check: '<path d="M20 6L9 17l-5-5"/>',
 };
 
 function item(label, icon, fn, key) {
@@ -376,6 +455,27 @@ function openMenu() {
 	menu.textContent = "";
 	menu.appendChild(item("New tab", "plus", () => newTab(null, true), "⌘T"));
 	menu.appendChild(item("Toggle theme", "theme", toggleTheme));
+
+	const ab = adblock.stats();
+	menu.appendChild(
+		item(
+			`Ad blocking: ${adblock.adblock ? "on" : "off"}${ab.blocked ? ` · ${ab.blocked} blocked` : ""}`,
+			adblock.adblock ? "shield" : "check",
+			() => {
+				const on = adblock.toggle("adblock");
+				store.set("adblock", on);
+				toast(on ? "Ad blocking on" : "Ad blocking off");
+			},
+		),
+	);
+	menu.appendChild(
+		item(`Data saver: ${adblock.dataSaver ? "on" : "off"}`, "bolt", () => {
+			const on = adblock.toggle("dataSaver");
+			store.set("dataSaver", on);
+			toast(on ? "Data saver on — images, media and fonts skipped" : "Data saver off");
+		}),
+	);
+
 	menu.appendChild(item("Clear history", "trash", () => {
 		recents = [];
 		store.set("recents", recents);
