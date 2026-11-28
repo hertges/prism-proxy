@@ -103,6 +103,46 @@ not accepted on any deploy route, so this part is clicks, not a script.
 `package-lock.json` is committed and `node_modules` is not, so the panel's
 `npm install` reproduces the same 89 packages.
 
+## Ad blocking
+
+Ads and trackers are dropped inside the browser, before any TCP connection opens —
+the request never reaches wisp, so it costs nothing on the wire.
+
+The mechanism is Scramjet's `fetch.intercept` hook: every subresource a page requests
+passes through it, and returning a `204` there cancels the request. Matching is by
+hostname suffix, so a list entry `ads.example.com` also covers
+`x.ads.example.com`. That is why the shipped list carries only the shortest forms —
+43,532 entries instead of the raw 81,680, and 300 KB gzipped instead of 572 KB.
+
+Toggle it in the menu (shield icon). It also reports how many requests it blocked
+this session. The setting persists in `localStorage` under `prism:adblock`.
+
+**Data saver** (bolt icon) drops images, media and fonts. Scripts and documents are
+never dropped — a page with no scripts is a blank page.
+
+### Regenerating the list
+
+```bash
+curl -s https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts -o hosts.txt
+python3 - <<'PY'
+import re
+S = set()
+for line in open("hosts.txt", encoding="utf-8", errors="ignore"):
+    p = line.split()
+    if len(p) < 2 or p[0] not in ("0.0.0.0", "127.0.0.1", "::1", "::"):
+        continue
+    h = p[1].lower()
+    if re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", h):
+        S.add(h)
+# drop entries whose parent is already listed; suffix matching covers them
+keep = [d for d in S if not any(".".join(d.split(".")[i:]) in S for i in range(1, len(d.split(".")) - 1))]
+open("public/adblock.txt", "w").write("\n".join(sorted(keep)) + "\n")
+PY
+gzip -9 -c public/adblock.txt > public/adblock.txt.gz && rm public/adblock.txt
+```
+
+The list is fetched once per page load and held in memory as a `Set`.
+
 ## Cloudflare
 
 Three ways in, in order of how well they work. Cloudflare cannot host the tunnel
@@ -135,6 +175,8 @@ wrangler.toml        Worker config — set ORIGIN
 test/e2e.mjs         headless-Chrome end-to-end check
 test/static.mjs      serves dist/ the way Pages does (local two-tier test)
 test/worker.mjs      checks the Worker against a local origin
+test/adblock.mjs     adblock matcher, live block, toggle, counter
+test/menu.mjs        menu toggles, persistence, data-saver behaviour
 test/rendered.mjs    reports what a proxied page actually rendered + screenshot
 ```
 

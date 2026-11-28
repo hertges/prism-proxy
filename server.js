@@ -111,8 +111,8 @@ app.get("/sw.js", (req, res) => {
 
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
-// Ad/tracker blocklist, gzipped at rest. Served here rather than from public/ so it
-// can be regenerated without touching the app; `npm run adblock` refreshes it.
+// Ad/tracker blocklist, gzipped at rest. Kept out of the app code so the list can be
+// swapped without touching server.js; see "Ad blocking" in README.md to regenerate.
 app.get("/adblock.txt.gz", (req, res) => {
 	const file = path.join(__dirname, "public/adblock.txt.gz");
 	res.type("application/gzip");
