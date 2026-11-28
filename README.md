@@ -79,18 +79,29 @@ Raise file descriptors: a busy page holds dozens of sockets.
 
 ## Hosting panels (Botkeep, Pterodactyl-style)
 
-Botkeep deploys through its panel, not a public REST API. Two ways in:
+Botkeep deploys through its panel, not a public REST API — the `bk_live_` key is
+not accepted on any deploy route, so this part is clicks, not a script.
 
-**GitHub** — connect `hertges/prism-proxy`, revision `main`, runtime Node.js,
-start command `npm start`, port `SERVER_PORT`. The repo has no secrets and
-`package-lock.json` is committed, so the build is reproducible.
+**In the panel**
 
-**ZIP** — upload `prism-botkeep.zip` (29 files, no `node_modules`, no `.git`).
-Start command `npm start`. The app already reads `SERVER_PORT` when `PORT` is
-unset, which is what the panel injects.
+1. **Create server** → **Node.js** → source **GitHub** or **ZIP**.
+   - GitHub: repo `hertges/prism-proxy`, branch `main` (private repo → connect GitHub
+     first).
+   - ZIP: upload `prism-botkeep.zip`.
+2. **Start command** `npm start`. The app reads `SERVER_PORT` when `PORT` is unset,
+   which is what the panel injects — so the port matches without configuration.
+3. **Environment** — add:
+   - `PROXY_PASSWORD` = a long password you choose. Without it the proxy is open to
+     anyone who finds the URL.
+   - `PROXY_SECRET` = 64 random hex chars. Fixed, or every restart logs everyone out.
+4. **Create**, then watch the console. You want:
+   `proxy listening on http://0.0.0.0:<port> (password protected)`
+5. **Domains** tab → add a domain → HTTPS. The service worker (which does the
+   actual proxying) will not register on plain HTTP, so this step is required.
+6. Open the domain, enter `PROXY_PASSWORD`, load a page.
 
-Set `PROXY_PASSWORD` in Environment, not in the repo. Then add a Domain in the
-panel so you get HTTPS — the service worker will not register on plain HTTP.
+`package-lock.json` is committed and `node_modules` is not, so the panel's
+`npm install` reproduces the same 89 packages.
 
 ## Cloudflare
 
