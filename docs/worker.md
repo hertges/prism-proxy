@@ -19,32 +19,60 @@ apply. Verified below with a real `101 Switching Protocols` through `workerd`.
 
 ## Steps
 
-1. **Get the origin's HTTPS URL.** The Worker needs `https://`, not an IP with a
-   self-signed cert. On Botkeep that is the domain you added in the panel.
+You need two things, and neither comes from this repo:
 
-2. **Put `PROXY_PASSWORD` and `PROXY_SECRET` on the origin** (Botkeep → Environment).
-   With a Worker in front, the password is the only thing between strangers and an
-   open proxy. `PROXY_SECRET` must be fixed or every restart logs everyone out.
+- **`ORIGIN`** — the address of your running Prism app. On Botkeep: panel → your
+  server → **Network** or **Domains** tab. It looks like
+  `https://something.botkeep.cloud`. It is the same address you open today (with a
+  VPN). Copy it exactly, including `https://`, no trailing slash.
+- **A Cloudflare account** — free. The Worker URL comes from your account, so you
+  don't choose it in advance.
 
-3. **Edit `wrangler.toml`** — one line:
+### Path A — dashboard, no terminal (recommended)
 
-   ```toml
-   [vars]
-   ORIGIN = "https://your-prism-host.example"
-   ```
+1. **Get the origin URL.** Open your Botkeep panel, copy the server's address.
 
-4. **Deploy:**
+2. **Create the Worker.** [dash.cloudflare.com](https://dash.cloudflare.com) →
+   **Workers & Pages** → **Create** → **Worker** → give it a name, e.g. `prism` →
+   **Deploy**.
 
-   ```bash
-   npx wrangler login          # once, opens a browser
-   npx wrangler deploy
-   ```
+3. **Paste the code.** Click **Edit code**, delete everything in the editor, paste the
+   contents of [`cf/worker.mjs`](../cf/worker.mjs), then **Deploy**.
 
-   It prints `https://prism.<you>.workers.dev`.
+4. **Set the variable.** Worker → **Settings** → **Variables and Secrets** → **Add**:
+   - Type: **Text**
+   - Name: `ORIGIN`
+   - Value: the URL from step 1
 
-5. **Open it and log in.** The login page, the shell and the tunnel all come from
-   the origin, so nothing is duplicated and the session cookie is first-party —
-   `SameSite=Lax` works because everything is one hostname.
+   Save and deploy.
+
+5. **Open your Worker.** The URL is shown at the top of the Worker page:
+   `https://prism.<your-subdomain>.workers.dev`. The `<your-subdomain>` part is your
+   Cloudflare account's workers.dev name, not something you type.
+
+6. **Log in.** You should get the Prism sign-in page. Enter `PROXY_PASSWORD`.
+
+### Path B — CLI
+
+Run these on a computer with Node.js installed, inside a copy of this repo:
+
+```bash
+npx wrangler login      # opens a browser, authorises wrangler
+npx wrangler deploy     # reads wrangler.toml, prints the workers.dev URL
+```
+
+Set `ORIGIN` in `wrangler.toml` first:
+
+```toml
+[vars]
+ORIGIN = "https://your-prism-host.example"
+```
+
+## Before you deploy
+
+Set `PROXY_PASSWORD` and `PROXY_SECRET` on the **origin** (Botkeep → Environment).
+With a Worker in front, the password is the only thing between strangers and an open
+proxy. `PROXY_SECRET` must be fixed or every restart logs everyone out.
 
 ## Test locally first
 
