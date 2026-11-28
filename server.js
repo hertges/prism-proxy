@@ -162,6 +162,13 @@ process.on("unhandledRejection", guard);
 
 server.listen(PORT, "0.0.0.0", () => {
 	console.log(`proxy listening on http://0.0.0.0:${PORT}` + (PASSWORD ? " (password protected)" : ""));
+	// Panels inject env vars at build/restart time; this line is the fastest way to
+	// tell "variable missing" from "variable set on a different server".
+	console.log(
+		`env: PROXY_PASSWORD ${PASSWORD ? `set (${PASSWORD.length} chars)` : "NOT SET — gate is off"}, ` +
+			`PROXY_SECRET ${process.env.PROXY_SECRET ? "set" : "NOT SET — logins reset on restart"}, ` +
+			`PORT ${process.env.PORT ?? "-"}, SERVER_PORT ${process.env.SERVER_PORT ?? "-"}`,
+	);
 });
 
 for (const sig of ["SIGINT", "SIGTERM"]) {
