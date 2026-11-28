@@ -216,6 +216,15 @@ function newTab(url, focus = true) {
 	const tab = { id: "t" + Math.random().toString(36).slice(2, 9), iframe: null, frame: null, url: null, last: null };
 	const iframe = el("iframe");
 	iframe.title = "Proxy frame";
+	// Without these, video players cannot go fullscreen and autoplay/EME are denied.
+	// `fullscreen` is the Permissions-Policy name; allowfullscreen is the legacy
+	// attribute Safari and older Android WebView still read.
+	iframe.allowFullscreen = true;
+	iframe.setAttribute("allowfullscreen", "");
+	iframe.setAttribute(
+		"allow",
+		"fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write; gamepad; web-share",
+	);
 	FRAMES.appendChild(iframe);
 	tab.iframe = iframe;
 	tabs.push(tab);
@@ -283,8 +292,47 @@ function ensureFrame(tab) {
 	});
 	// frame.hooks.error is a plain Tap with no .on(); leave error logging to the console
 	adblock.install(frame);
+	trackLoad(tab, frame);
 	tab.frame = frame;
 	return frame;
+}
+
+// Scramjet has no load event, so progress is derived from the frame's own requests:
+// a spinner while any document is in flight, then a short settle before "done".
+function trackLoad(tab, frame) {
+	const bar = $("#loadbar");
+	let inFlight = 0;
+	let settle = null;
+	let hardStop = null;
+	const paint = (busy) => {
+		if (tab.id !== activeId) return;
+		bar.classList.toggle("busy", busy);
+	};
+	const done = () => {
+		clearTimeout(settle);
+		inFlight = 0;
+		paint(false);
+	};
+	window.$scramjet.Tap.tap(frame.hooks.fetch.request, () => {
+		inFlight++;
+		clearTimeout(settle);
+		// A request that never returns must not leave the bar stuck forever.
+		if (!hardStop) hardStop = setTimeout(done, 15000);
+		paint(true);
+	});
+	const finish = () => {
+		inFlight = Math.max(0, inFlight - 1);
+		if (inFlight === 0) {
+			// Pages fire requests in waves; a 400ms gap means the burst finished.
+			settle = setTimeout(done, 400);
+		}
+	};
+	window.$scramjet.Tap.tap(frame.hooks.fetch.response, finish);
+	// Failed requests skip the response hook. Same-origin frames expose error taps;
+	// where they are missing, the hardStop above is the backstop.
+	if (frame.hooks.error && frame.hooks.error.request) {
+		window.$scramjet.Tap.tap(frame.hooks.error.request, finish);
+	}
 }
 
 function go(tab, url) {

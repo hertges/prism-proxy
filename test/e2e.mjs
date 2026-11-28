@@ -130,6 +130,25 @@ try {
 	}
 	check("shell booted", ready);
 
+	// The SW can still be mid-activation at the point the shell first renders.
+	// Wait for controller, then for a stable frame, before asserting on either.
+	for (let i = 0; i < 40; i++) {
+		const state = await evaluate(`(async () => {
+			const r = await navigator.serviceWorker.getRegistration();
+			return r && r.active ? "active" : "pending";
+		})()`).catch(() => "pending");
+		if (state === "active") break;
+		await sleep(500);
+	}
+	for (let i = 0; i < 40; i++) {
+		const hasFrame = await evaluate(`(() => {
+			const t = tabs.find(x => x.id === activeId);
+			return !!t && !!t.frame;
+		})()`).catch(() => false);
+		if (hasFrame) break;
+		await sleep(500);
+	}
+
 	check("page title", (await evaluate("document.title")) === "Prism");
 	check("home rendered", await evaluate("!!document.querySelector('#home-form')"));
 	check("shortcut tiles", (await evaluate("document.querySelectorAll('#shortcuts .tile').length")) > 3);
@@ -174,8 +193,20 @@ try {
 	check("omnibox shows url", (await evaluate("document.querySelector('#omni-input').value")).includes(targetHost));
 	check("recent list recorded", (await evaluate("document.querySelectorAll('#recents .recent').length")) > 0);
 
-	// reload + back must not throw
-	await evaluate(`(() => { const t = tabs.find(x => x.id === activeId); t.frame.reload(); return true; })()`);
+	// reload + back must not throw. The shell re-registers its service worker once
+	// on boot and replaces tabs, so wait for a live frame instead of assuming one.
+	let reloaded = false;
+	for (let i = 0; i < 30; i++) {
+		reloaded = await evaluate(`(() => {
+			const t = tabs.find(x => x.id === activeId);
+			if (!t || !t.frame) return false;
+			t.frame.reload();
+			return true;
+		})()`);
+		if (reloaded) break;
+		await sleep(500);
+	}
+	check("reload has a live frame", reloaded === true);
 	let afterReload = null;
 	for (let i = 0; i < 30; i++) {
 		await sleep(500);

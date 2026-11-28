@@ -143,6 +143,26 @@ gzip -9 -c public/adblock.txt > public/adblock.txt.gz && rm public/adblock.txt
 
 The list is fetched once per page load and held in memory as a `Set`.
 
+## Mobile and media
+
+- **Fullscreen works.** Every proxied iframe gets `allowfullscreen` plus
+  `allow="fullscreen; autoplay; encrypted-media; picture-in-picture; ..."`.
+  Without those, browsers deny `requestFullscreen()` and DRM video silently.
+- **Install as an app.** `manifest.webmanifest` + `mobile-web-app-capable` let Android
+  install Prism as a standalone app — its own window, no browser address bar, so
+  pages get the whole screen. This is the real fix for "doesn't go fullscreen".
+- **Notch and gesture bar respected.** `viewport-fit=cover` with `env(safe-area-inset-*)`
+  keeps the toolbar clear of the status bar and pages clear of the gesture bar.
+- **Loading feedback.** A 2px bar under the toolbar sweeps while page requests are
+  in flight. It has a 15s hard stop so a failed request can never leave it stuck,
+  and respects `prefers-reduced-motion`.
+- **`100dvh`** keeps the layout correct when the on-screen keyboard opens.
+
+Why some videos still will not play: YouTube, Netflix and similar use DRM (Widevine
+EME). The iframe now permits EME, but the browser still needs its own Widevine
+component. On Android, use Chrome rather than a bare WebView. Sites that block
+third-party embedding cannot be forced into an iframe by any proxy.
+
 ## Cloudflare
 
 Three ways in, in order of how well they work. Cloudflare cannot host the tunnel
@@ -177,6 +197,7 @@ test/static.mjs      serves dist/ the way Pages does (local two-tier test)
 test/worker.mjs      checks the Worker against a local origin
 test/adblock.mjs     adblock matcher, live block, toggle, counter
 test/menu.mjs        menu toggles, persistence, data-saver behaviour
+test/mobile.mjs      iframe permissions, safe-area, load bar, fullscreen policy
 test/rendered.mjs    reports what a proxied page actually rendered + screenshot
 ```
 
