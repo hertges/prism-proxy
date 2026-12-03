@@ -93,7 +93,10 @@ const evaluate = async (expr, awaitPromise = true) => {
 };
 
 // If the instance is password protected, log in before touching the shell.
-if (process.env.PRISM_PASSWORD) {
+// PRISM_PASSWORD is the canonical name; PW is accepted because that is what the
+// other tests in this directory use.
+const PASS = process.env.PRISM_PASSWORD || process.env.PW || "";
+if (PASS) {
 	await send("Page.navigate", { url: BASE + "/" }, S);
 	await sleep(800);
 	await evaluate(
@@ -101,7 +104,7 @@ if (process.env.PRISM_PASSWORD) {
 			const f = document.createElement("form");
 			f.method = "POST"; f.action = "/__auth";
 			const i = document.createElement("input");
-			i.name = "password"; i.value = ${JSON.stringify(process.env.PRISM_PASSWORD)};
+			i.name = "password"; i.value = ${JSON.stringify(PASS)};
 			f.appendChild(i); document.body.appendChild(f); f.submit();
 			return true;
 		})()`,

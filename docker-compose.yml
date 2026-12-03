@@ -6,10 +6,13 @@ services:
     ports:
       - "8080:8080"
     environment:
-      # leave PROXY_PASSWORD empty for a public instance
-      PROXY_PASSWORD: ""
-      # set to a fixed random string so sessions survive restarts
-      PROXY_SECRET: ""
+      # Required: the server refuses to start in production without it. Put the
+      # value in a .env file next to this one, or export it before `docker compose up`.
+      PROXY_PASSWORD: ${PROXY_PASSWORD:?set PROXY_PASSWORD in .env or the shell}
+      # Fixed value, or every restart logs everyone out.
+      PROXY_SECRET: ${PROXY_SECRET:-}
+      # Behind Caddy/Cloudflare set this to 1 so the lockout sees real client IPs.
+      TRUST_PROXY: ${TRUST_PROXY:-}
       NODE_ENV: production
     ulimits:
       nofile:

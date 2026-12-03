@@ -1,5 +1,10 @@
 # Custom domain behind Cloudflare (censored networks)
 
+For the decision order — what to test first, what to do when Cloudflare itself is
+blocked, and how to plan for the hostname dying — read
+[`censored-networks.md`](censored-networks.md) first. This page is the mechanics of
+one domain.
+
 If `something.botkeep.cloud` is blocked from your country, the fix is not to move
 the app — it is to change the **name and the IP the browser talks to**. Put your own
 domain in front of the same Botkeep server, proxied through Cloudflare.
@@ -58,7 +63,17 @@ returns junk but (2) works, this is exactly the fix.
 7. **SSL/TLS → Edge Certificates → Always Use HTTPS: on.**
    The app marks its login cookie `Secure` in production, so plain HTTP would drop it.
 
-8. **Test without a VPN:**
+7b. **Set `TRUST_PROXY=1` in the server's environment** and restart it. Cloudflare
+   connects to your origin from its own IPs, so without this the login lockout sees
+   one client for the whole internet: five wrong passwords from anyone locks out
+   every visitor for a minute.
+
+8. **All proxied WebSocket traffic must survive Cloudflare.** Nothing extra is
+   needed: the Worker / origin-forwarding path passes the `Upgrade` header, and a
+   plain CNAME passes everything. If pages load but hang, that is a cookie problem,
+   not a Cloudflare one — see "If pages load but hang" below.
+
+9. **Test without a VPN:**
 
    ```bash
    curl -sI https://prism.yourdomain.com/__auth | head -1     # 200

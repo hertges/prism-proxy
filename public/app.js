@@ -72,6 +72,11 @@ const adblock = (() => {
 adblock.load();
 
 const $ = (s) => document.querySelector(s);
+// Any string that came from a URL must be escaped before it reaches innerHTML.
+// A link like https://x.com/"><img onerror=...> otherwise runs code in the shell
+// origin, which owns the tunnel.
+const esc = (s) =>
+	String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const el = (tag, cls, html) => {
 	const n = document.createElement(tag);
 	if (cls) n.className = cls;
@@ -126,13 +131,20 @@ if (store.get("dataSaver", false) === true) adblock.toggle("dataSaver");
 
 /* ---------------- url helpers ---------------- */
 function resolve(input) {
-	let s = String(input || "").trim();
+	const s = String(input || "").trim();
 	if (!s) return null;
-	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
-	if (/^(about|data|blob|javascript):/i.test(s)) return s;
-	const looksHost = /^[\w-]+(\.[\w-]+)+(\/|$|:|\?|#)/.test(s) || /^localhost(:\d+)?/.test(s);
-	if (!looksHost && /\s/.test(s)) return SEARCH[engine] + encodeURIComponent(s);
-	if (!looksHost && !s.includes(".")) return SEARCH[engine] + encodeURIComponent(s);
+	const scheme = (s.match(/^([a-z][a-z0-9+.-]*):/i) || [])[1]?.toLowerCase();
+	// Only http(s) load as a page, plus about:/blob: which are harmless.
+	if (scheme === "http" || scheme === "https") return s;
+	if (scheme === "about" || scheme === "blob") return s;
+	// A real host, with or without something scheme-like in front (localhost:8080).
+	if (/^[\w-]+(\.[\w-]+)+(\/|$|:|\?|#)/.test(s) || /^localhost(:\d+)?(\/|$)/.test(s))
+		return "https://" + s.replace(/^\/+/, "");
+	// Anything else with a scheme — javascript:, data:, file:, vbscript: — is not an
+	// address. Handing it to the frame runs code in the shell origin, which owns the
+	// tunnel, so a pasted link would be able to act as the user.
+	if (scheme) return null;
+	if (/\s/.test(s) || !s.includes(".")) return SEARCH[engine] + encodeURIComponent(s);
 	return "https://" + s.replace(/^\/+/, "");
 }
 
@@ -262,9 +274,9 @@ function renderTabs() {
 		node.setAttribute("role", "tab");
 		const host = hostOf(t.url);
 		// No url yet → no favicon box, or the empty rounded square reads as a hole.
-		const fav = host ? `<span class="fav">${host[0].toUpperCase()}</span>` : "";
+		const fav = host ? `<span class="fav">${esc(host[0].toUpperCase())}</span>` : "";
 		node.innerHTML = `${fav}
-			<span class="label">${host || "New tab"}</span>
+			<span class="label">${esc(host || "New tab")}</span>
 			<span class="close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>`;
 		node.onclick = (e) => {
 			if (e.target.closest(".close")) return closeTab(t.id);
@@ -374,8 +386,8 @@ function renderHome() {
 	grid.textContent = "";
 	for (const s of shortcuts) {
 		const tile = el("div", "tile");
-		tile.innerHTML = `<span class="ico">${(s.name || hostOf(s.url) || "?")[0].toUpperCase()}</span>
-			<span class="name">${s.name || hostOf(s.url)}</span>
+		tile.innerHTML = `<span class="ico">${esc((s.name || hostOf(s.url) || "?")[0].toUpperCase())}</span>
+			<span class="name">${esc(s.name || hostOf(s.url) || "")}</span>
 			<button class="x" title="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 		tile.onclick = (e) => {
 			if (e.target.closest(".x")) {
@@ -412,7 +424,7 @@ function renderHome() {
 	head.appendChild(clear);
 	box.appendChild(head);
 	for (const url of recents.slice(0, 8)) {
-		const row = el("button", "recent", `<span class="u">${hostOf(url)}</span><span class="t">${url}</span>`);
+		const row = el("button", "recent", `<span class="u">${esc(hostOf(url))}</span><span class="t">${esc(url)}</span>`);
 		row.onclick = () => openUrl(url);
 		box.appendChild(row);
 	}
@@ -537,7 +549,7 @@ function openMenu() {
 		h.style.cssText = "color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:4px 10px";
 		menu.appendChild(h);
 		for (const url of bookmarks.slice(0, 8)) {
-			const b = el("button", "item", `<svg viewBox="0 0 24 24">${ICON.star}</svg><span>${hostOf(url)}</span><span class="k">↗</span>`);
+			const b = el("button", "item", `<svg viewBox="0 0 24 24">${ICON.star}</svg><span>${esc(hostOf(url))}</span><span class="k">↗</span>`);
 			b.title = url;
 			b.onclick = () => {
 				closePanels();

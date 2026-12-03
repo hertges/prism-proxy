@@ -33,6 +33,7 @@ await writeFile(
 		"  Cross-Origin-Opener-Policy: same-origin",
 		"  Cross-Origin-Embedder-Policy: require-corp",
 		"  X-Content-Type-Options: nosniff",
+		"  X-Frame-Options: SAMEORIGIN",
 		"",
 		"/sw.js",
 		"  Cache-Control: no-cache",

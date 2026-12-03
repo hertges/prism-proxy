@@ -2,6 +2,7 @@ import http from "node:http";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import express from "express";
 import { server as wisp } from "@mercuryworkshop/wisp-js/server";
 
@@ -17,13 +18,53 @@ const SECRET = process.env.PROXY_SECRET || crypto.randomBytes(32).toString("hex"
 const NODE_ENV = process.env.NODE_ENV || "production";
 
 // ---- wisp: the TCP tunnel every proxied request goes through ----
-wisp.options.allow_udp_streams = true;
+// wisp-js < 0.5.0 let IPv4-mapped IPv6 addresses (::ffff:127.0.0.1, ::ffff:10.x)
+// through the private-IP filter, which turns the tunnel into an SSRF primitive
+// against loopback, link-local (169.254.169.254 metadata) and the LAN.
+// The version is pinned in package.json; this refuses to run on anything older.
+const wispVersion = JSON.parse(
+	readFileSync(path.join(pkgDir("@mercuryworkshop/wisp-js"), "package.json"), "utf8"),
+).version;
+if (Number(wispVersion.split(".")[1]) < 5) {
+	console.error(
+		`refusing to start: wisp-js ${wispVersion} allows SSRF to private IPs via ::ffff: addresses.\n` +
+			"Run `npm install` to get 0.5.x, or newer.",
+	);
+	process.exit(1);
+}
+
+// UDP stays on because QUIC/HTTP3 needs it; WISP_UDP=0 turns it off for a host
+// where a UDP relay is unacceptable.
+wisp.options.allow_udp_streams = process.env.WISP_UDP !== "0";
 wisp.options.allow_private_ips = false;
 wisp.options.allow_loopback_ips = false;
 wisp.options.stream_limit_total = 200;
-// ponytail: stream_limit_per_host crashes wisp-js 0.4.1 (for...of over an object); upgrade when fixed upstream
+// Safe on wisp-js >= 0.5.0; 0.4.x crashed here (for...of over an object).
+wisp.options.stream_limit_per_host = 40;
+// No mail, SMB, RDP or database ports: an open proxy that reaches 25/587 is a
+// spam relay, and one that reaches 6379/3306 is a data breach waiting to happen.
+wisp.options.port_blacklist = [
+	[25, 25], [135, 139], [445, 445], [465, 465], [587, 587],
+	[1433, 1433], [3306, 3306], [5432, 5432], [6379, 6379],
+	[11211, 11211], [27017, 27017],
+];
 if (process.env.WISP_DNS) {
 	wisp.options.dns_servers = process.env.WISP_DNS.split(",").map((s) => s.trim());
+	// dns_servers is only read by the "resolve" method; the default "lookup"
+	// silently ignores it, so the variable did nothing without this line.
+	wisp.options.dns_method = "resolve";
+	wisp.options.dns_result_order = "ipv4first";
+}
+
+// An open proxy on a public URL is found by scanners within hours and gets the
+// host, the IP and the domain blocked. Refuse to run that way in production
+// unless it is deliberate.
+if (!PASSWORD && NODE_ENV === "production" && process.env.PROXY_ALLOW_OPEN !== "1") {
+	console.error(
+		"refusing to start: PROXY_PASSWORD is not set, so this would be an open proxy.\n" +
+			"Set PROXY_PASSWORD, or set PROXY_ALLOW_OPEN=1 if you really want it public.",
+	);
+	process.exit(1);
 }
 
 // ---- optional password gate (set PROXY_PASSWORD to enable) ----
@@ -38,8 +79,48 @@ const cookies = (req) =>
 	);
 const authed = (req) => {
 	if (!PASSWORD) return true;
-	const c = cookies(req);
-	return c.session === expected;
+	const got = Buffer.from(cookies(req).session || "");
+	const want = Buffer.from(expected);
+	// timingSafeEqual throws on a length mismatch, which would be a 500 on every
+	// request with a missing or truncated cookie.
+	return got.length === want.length && crypto.timingSafeEqual(got, want);
+};
+
+// Five wrong passwords per IP per minute. An open proxy behind one shared password
+// is only as strong as that password, so the gate must not be brute-forceable.
+const attempts = new Map();
+const LOCKOUT = { max: 5, window: 60_000 };
+const clientIp = (req) => {
+	if (process.env.TRUST_PROXY === "1") {
+		// Cloudflare sets CF-Connecting-IP; X-Forwarded-For is the generic case.
+		const cf = req.headers["cf-connecting-ip"];
+		if (cf) return String(cf).trim();
+		const xff = req.headers["x-forwarded-for"];
+		// The LAST entry is the one the nearest proxy appended. nginx's
+		// $proxy_add_x_forwarded_for and Cloudflare both append the real client to
+		// whatever the client sent, so the first entry is attacker-controlled and
+		// taking it would let anyone reset their own lockout counter.
+		if (xff) return String(xff).split(",").pop().trim();
+	}
+	return req.socket.remoteAddress || "?";
+};
+const throttled = (ip) => {
+	const now = Date.now();
+	const rec = attempts.get(ip);
+	if (!rec || now - rec.at > LOCKOUT.window) return false;
+	return rec.n >= LOCKOUT.max;
+};
+const noteFailure = (ip) => {
+	const now = Date.now();
+	const rec = attempts.get(ip);
+	if (!rec || now - rec.at > LOCKOUT.window) attempts.set(ip, { n: 1, at: now });
+	else {
+		rec.n++;
+		rec.at = now;
+	}
+	if (attempts.size > 10_000) {
+		for (const [k, v] of attempts) if (now - v.at > LOCKOUT.window) attempts.delete(k);
+	}
 };
 
 const LOGIN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -70,6 +151,9 @@ app.use((req, res, next) => {
 	res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
 	res.setHeader("X-Content-Type-Options", "nosniff");
 	res.setHeader("Referrer-Policy", "no-referrer");
+	// Nothing should ever frame the shell: the shell frames proxied pages, not the
+	// other way round. Without this, the omnibox and login form can be clickjacked.
+	res.setHeader("X-Frame-Options", "SAMEORIGIN");
 	next();
 });
 
@@ -82,8 +166,18 @@ app.get("/__auth", (req, res) => {
 
 app.post("/__auth", (req, res) => {
 	const pw = String(req.body?.password || "");
-	const ok = PASSWORD && crypto.timingSafeEqual(Buffer.from(sign("ok:" + pw)), Buffer.from(expected));
-	if (!ok) return res.status(401).send(LOGIN_PAGE.replace("__ERR__", '<div class="err">Wrong password.</div>'));
+	const ip = clientIp(req);
+	if (throttled(ip)) {
+		return res.status(429).send(LOGIN_PAGE.replace("__ERR__", '<div class="err">Too many attempts. Wait a minute.</div>'));
+	}
+	// Both sides are always a 64-char hex digest, so timingSafeEqual cannot throw here.
+	const ok =
+		!!PASSWORD && crypto.timingSafeEqual(Buffer.from(sign("ok:" + pw)), Buffer.from(expected));
+	if (!ok) {
+		noteFailure(ip);
+		return res.status(401).send(LOGIN_PAGE.replace("__ERR__", '<div class="err">Wrong password.</div>'));
+	}
+	attempts.delete(ip);
 	res.setHeader("Set-Cookie", `session=${expected}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${NODE_ENV === "production" ? "; Secure" : ""}`);
 	res.redirect(303, "/");
 });
@@ -110,17 +204,8 @@ app.get("/sw.js", (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
-
-// Ad/tracker blocklist, gzipped at rest. Kept out of the app code so the list can be
-// swapped without touching server.js; see "Ad blocking" in README.md to regenerate.
-app.get("/adblock.txt.gz", (req, res) => {
-	const file = path.join(__dirname, "public/adblock.txt.gz");
-	res.type("application/gzip");
-	noCache(res);
-	res.sendFile(file, (err) => {
-		if (err && !res.headersSent) res.status(404).end();
-	});
-});
+// public/adblock.txt.gz is served by the static middleware above (express sets
+// application/gzip from the extension and revalidates), so no route is needed.
 
 // scramjet runtime: rewriter bundle, wasm, service-worker glue, transport
 const scram = path.join(pkgDir("@mercuryworkshop/scramjet"), "dist");
@@ -153,7 +238,7 @@ server.on("upgrade", (req, socket, head) => {
 	socket.on("error", () => {});
 	if (!req.url.startsWith("/wisp/")) return socket.destroy();
 	// upgrade requests skip the express middleware stack — check the gate here too
-	if (PASSWORD && cookies(req).session !== expected) {
+	if (PASSWORD && !authed(req)) {
 		socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
 		return;
 	}
@@ -179,6 +264,15 @@ server.listen(PORT, "0.0.0.0", () => {
 		`env: PROXY_PASSWORD ${PASSWORD ? `set (${PASSWORD.length} chars)` : "NOT SET — gate is off"}, ` +
 			`PROXY_SECRET ${process.env.PROXY_SECRET ? "set" : "NOT SET — logins reset on restart"}, ` +
 			`PORT ${process.env.PORT ?? "-"}, SERVER_PORT ${process.env.SERVER_PORT ?? "-"}`,
+	);
+	// The tunnel's own settings, so a config mistake is visible at boot instead of
+	// showing up as "some sites do not load".
+	console.log(
+		`tunnel: dns ${wisp.options.dns_method}` +
+			(wisp.options.dns_servers?.length ? ` via ${wisp.options.dns_servers.join(",")}` : " (system)") +
+			`, udp ${wisp.options.allow_udp_streams ? "on" : "off"}` +
+			`, ${wisp.options.port_blacklist.length} blocked port ranges` +
+			`, ${wisp.options.stream_limit_per_host}/host, ${wisp.options.stream_limit_total} total`,
 	);
 });
 

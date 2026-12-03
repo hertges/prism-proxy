@@ -88,6 +88,27 @@ const results = [
 	["cookie issued on login", cookie.startsWith("session="), cookie ? "yes" : "no"],
 	["wisp reachable with cookie", authed.status === 101, JSON.stringify(authed)],
 ];
+
+// With TRUST_PROXY=1 the client IP comes from a header, so the lockout must not be
+// resettable by rotating the part of X-Forwarded-For the client controls. The last
+// entry is the one the nearest proxy appended; the first is whatever the client sent.
+if (process.env.TRUST_PROXY === "1") {
+	const wrong = (xff) =>
+		fetch(`http://127.0.0.1:${PORT}/__auth`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Forwarded-For": xff },
+			body: "password=definitely-wrong",
+			redirect: "manual",
+		}).then((r) => r.status);
+	const real = "203.0.113.77";
+	const codes = [];
+	for (let i = 0; i < 7; i++) codes.push(await wrong(`${i}.6.6.6, ${real}`));
+	results.push([
+		"rotating spoofed XFF cannot dodge the lockout",
+		codes.slice(5).every((c) => c === 429),
+		codes.join(","),
+	]);
+}
 let bad = 0;
 for (const [name, pass, detail] of results) {
 	if (!pass) bad++;

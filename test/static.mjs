@@ -39,6 +39,7 @@ createServer(async (req, res) => {
 		"Cross-Origin-Opener-Policy": "same-origin",
 		"Cross-Origin-Embedder-Policy": "require-corp",
 		"X-Content-Type-Options": "nosniff",
+		"X-Frame-Options": "SAMEORIGIN",
 	};
 	if (file.endsWith("sw.js")) headers["Cache-Control"] = "no-cache";
 

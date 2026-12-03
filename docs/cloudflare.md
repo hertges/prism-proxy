@@ -42,6 +42,11 @@ curl -i https://tunnel.example.com/__auth     # 200
 `PROXY_SECRET` must be a fixed value. Leave it unset and every restart invents a
 new one, which logs out every visitor.
 
+Also set `TRUST_PROXY=1` on the origin. The login gate locks an IP after five wrong
+passwords, and behind any proxy every request appears to come from the proxy's own
+address — without `TRUST_PROXY` one attacker, or one fat-fingered visitor, locks out
+everyone.
+
 ## 2. Point the shell at the tunnel
 
 `public/config.json` is the only knob:

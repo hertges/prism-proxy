@@ -15,7 +15,7 @@ The usual objection is that Workers cap outbound TCP at 6 connections per reques
 which kills a wisp server running *inside* a Worker. This is different: the Worker
 does not run wisp, it forwards the `/wisp/` WebSocket with `fetch()` plus the
 `Upgrade` header. That is one proxied HTTP exchange, so the socket cap does not
-apply. Verified below with a real `101 Switching Protocols` through `workerd`.
+apply. Not verified here: the WebSocket hop through a real Cloudflare edge.
 
 ## Steps
 
@@ -74,6 +74,10 @@ Set `PROXY_PASSWORD` and `PROXY_SECRET` on the **origin** (Botkeep → Environme
 With a Worker in front, the password is the only thing between strangers and an open
 proxy. `PROXY_SECRET` must be fixed or every restart logs everyone out.
 
+Set `TRUST_PROXY=1` too. Every request reaches the origin from Cloudflare's address,
+so without it the login lockout counts all visitors as one client and five bad
+passwords — from anyone — lock out everybody.
+
 ## Test locally first
 
 ```bash
@@ -82,11 +86,17 @@ npx wrangler dev cf/worker.mjs --port 8787 \
   --var ORIGIN:http://127.0.0.1:8080 --local
 ```
 
-Both are real: `test/worker.mjs` exercises path/method/body/loop-guard, and the
-`wrangler dev` path was checked with the full browser e2e (13/13) plus a byte-exact
-comparison of `scramjet.js`, `scramjet.wasm` and `libcurl.js` against the origin.
+`test/worker.mjs` imports `cf/worker.mjs` and drives it with real `Request` objects
+against a running Prism: it checks that the shell forwards, that a nested asset path
+survives, that the login `POST` body and `Cookie` header arrive intact, and that
+`ORIGIN` pointing at the Worker returns 500 instead of recursing. Pass `PW=...` when
+the origin has a password set — otherwise every response is the login page and the
+test is measuring the gate instead of the Worker.
 
 ## Limits, stated plainly
+
+For the wider picture — what to test to know whether a Worker will help at all —
+see [`censored-networks.md`](censored-networks.md).
 
 - **`*.workers.dev` is itself blocked on some networks** (Iran has done this). If
   your ISP blocks it, add a custom domain to the Worker — but that needs a domain you
